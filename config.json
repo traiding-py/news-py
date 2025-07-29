@@ -1,0 +1,30 @@
+{
+  "initial_display_count": 1,
+  "links": [
+    {
+      "name": "La Nacion",
+      "url": "https://www.lanacion.com.ar/",
+      "method": "get_html_without_javascript"
+    },
+    {
+      "name": "Clarin",
+      "url": "https://www.clarin.com",
+      "method": "post_html_without_javascript"
+    },
+    {
+      "name": "Infobae",
+      "url": "https://www.infobae.com/",
+      "method": "get_html_with_javascript"
+    },
+    {
+      "name": "Iprofesional",
+      "url": "https://www.iprofesional.com/",
+      "method": "get_html_with_javascript"
+    },
+    {
+      "name": "Cronista",
+      "url": "https://www.cronista.com/",
+      "method": "post_html_without_javascript_with_token"
+    }
+  ]
+}

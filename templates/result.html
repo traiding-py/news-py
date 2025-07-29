@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head>
+    <title>Fetch Result</title>
+    <style>
+        body { font-family: sans-serif; }
+        pre {
+            background-color: #f4f4f4;
+            padding: 15px;
+            border: 1px solid #ddd;
+            overflow-x: auto; /* Add horizontal scroll for long lines */
+            white-space: pre-wrap; /* Wrap long lines */
+            word-wrap: break-word; /* Break long words */
+        }
+        h2 { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <h1>Fetch Result</h1>
+    <p><strong>URL:</strong> {{ url }}</p>
+    <p><strong>Method Used:</strong> {{ method }}</p>
+
+    <h2>HTML Output:</h2>
+    <pre>{{ html_output | e }}</pre> <p><a href="{{ url_for('index') }}">Back to Navigation</a></p>
+
+</body>
+</html>

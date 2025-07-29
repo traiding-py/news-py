@@ -1,0 +1,243 @@
+<!doctype html>
+<html>
+<head>
+    <title>HTML Fetcher Navigation (Iframes)</title>
+    <style>
+        /* Add these rules to make html and body take full viewport height */
+        html, body {
+            height: 100%;
+            margin: 0; /* Remove default body margin */
+            overflow: hidden; /* Prevent main body scrollbars if iframes handle scrolling */
+        }
+
+        body {
+            font-family: sans-serif;
+            display: flex; /* Already there, good */
+            /* min-height: 100vh; /* Alternative to height: 100%; if needed */
+        }
+
+        #sidebar {
+            width: 250px;
+            background-color: #f4f4f4;
+            padding: 15px;
+            overflow-y: auto; /* Keep sidebar scrollable if content overflows */
+            height: 100%; /* Make sidebar take full height */
+            box-sizing: border-box; /* Include padding in the width/height */
+            flex-shrink: 0; /* Prevent sidebar from shrinking */
+        }
+
+        #content {
+            flex-grow: 1; /* Makes content take remaining width */
+            display: flex;
+            flex-direction: column; /* Stack iframes vertically */
+            height: 100%; /* Make content area take full height */
+            overflow: hidden; /* Hide overflow in content area, iframes handle their own scrolling */
+        }
+
+        .iframe-container {
+            flex-grow: 1; /* Makes iframes share vertical space equally */
+            border: 1px solid #ddd;
+            margin: 5px;
+            display: flex; /* Use flexbox inside container to size header and iframe */
+            flex-direction: column; /* Stack header and iframe vertically */
+            min-height: 0; /* Important: Allows flex items to shrink below their content size */
+        }
+
+        .iframe-header {
+            background-color: #e9e9e9;
+            padding: 5px;
+            font-size: 0.9em;
+            flex-shrink: 0; /* Prevent header from shrinking */
+        }
+
+        iframe {
+            flex-grow: 1; /* Make iframe take all available vertical space in its container */
+            border: none;
+            width: 100%; /* Take full width of container */
+            height: 100%; /* Take full height of container (because of flex-grow) */
+        }
+
+        /* ... rest of your styles ... */
+        ul { list-style: none; padding: 0; }
+        li { margin-bottom: 8px; }
+        a { text-decoration: none; color: #007bff; }
+        a:hover { text-decoration: underline; }
+        .other-link { display: block; padding: 5px 0; }
+        .other-link small { color: #555; }
+
+    </style>
+</head>
+<body>
+    <div id="sidebar">
+        <h1>Fetch Links</h1>
+        <h2>Initial Iframes:</h2>
+        {% if initial_links %}
+            <ul>
+                {% for link in initial_links %}
+                    <li>
+                         {{ link.name }}
+                        <small>(Method: {{ link.method }})</small>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>No initial iframes configured.</p>
+        {% endif %}
+
+        <h2>Other Links (Load in first iframe):</h2>
+        {% if other_links %}
+            <ul>
+                {% for link in other_links %}
+                    <li>
+                        <a href="#" class="other-link"
+                           data-url="{{ link.url }}"
+                           data-method="{{ link.method | default(DEFAULT_METHOD) }}">
+                            {{ link.name }}
+                            <small>(Method: {{ link.method | default(DEFAULT_METHOD) }})</small>
+                        </a>
+                         (<a href="{{ url_for('fetch_url_raw', url=link.url, method=link.method) }}" target="_blank">raw</a>)
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+             <p>No other links configured.</p>
+        {% endif %}
+
+         <p><small>Edit <code>config.json</code> to modify.</small></p>
+         <script>
+             const iframeContentUrlBase = "{{ iframe_content_url_base }}";
+         </script>
+
+        <h2>Load Custom URL:</h2>
+        <div>
+            <input type="text" id="customUrlInput" placeholder="Enter URL here" style="width: 90%; padding: 5px; margin-bottom: 5px;">
+            <button id="loadCustomUrlBtn" style="width: 90%; padding: 8px;">Load URL (with JS)</button>
+        </div>
+
+        <p><small>Edit <code>config.json</code> to modify.</small></p>
+        <script>
+            const iframeContentUrlBase = "{{ url_for('iframe_content') }}"; // Asegúrate de que esto sea correcto
+        </script>
+     </div>
+
+     <div id="content">
+         {% if initial_links %}
+            {% for link in initial_links %}
+                <div class="iframe-container">
+                    <div class="iframe-header">Loading: {{ link.url }} ...</div>
+                    <iframe class="initial-iframe"
+                            src="{{ url_for('iframe_content', url=link.url, method=link.method) }}"
+                            data-original-url="{{ link.url }}"
+                            data-method="{{ link.method | default(DEFAULT_METHOD) }}"
+                            id="iframe-{{ loop.index0 }}">
+                    </iframe>
+                </div>
+            {% endfor %}
+        {% else %}
+             <div class="iframe-container">
+                <p style="padding: 20px;">No initial iframes to display.</p>
+             </div>
+        {% endif %}
+     </div>
+
+    <script>
+        // ... (Your JavaScript code for handling iframe loading and clicks remains here) ...
+
+        const iframes = document.querySelectorAll('.initial-iframe');
+        const firstIframe = iframes.length > 0 ? iframes[0] : null;
+        const otherLinks = document.querySelectorAll('.other-link');
+
+        otherLinks.forEach(link => {
+            link.addEventListener('click', function(event) {
+                event.preventDefault();
+                if (firstIframe) {
+                    const url = this.dataset.url;
+                    const method = this.dataset.method;
+                    const header = firstIframe.previousElementSibling;
+                    if (header) {
+                         header.textContent = `Loading: ${url} ...`;
+                    }
+                    firstIframe.src = `${iframeContentUrlBase}?url=${encodeURIComponent(url)}&method=${encodeURIComponent(method)}`;
+                    firstIframe.dataset.originalUrl = url;
+                    firstIframe.dataset.method = method;
+                } else {
+                    console.warn("No initial iframe found to load link into.");
+                }
+            });
+        });
+
+        function addIframeClickListener(iframe) {
+             iframe.onload = function() {
+                try {
+                    const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+
+                    if (iframe.previousClickListener) {
+                         iframeDoc.removeEventListener('click', iframe.previousClickListener);
+                    }
+
+                    const newClickListener = function(event) {
+                        const link = event.target.closest('a');
+
+                        if (link) {
+                            event.preventDefault();
+
+                            const header = iframe.previousElementSibling;
+                            if (header) {
+                                header.textContent = `Loading: ${link.href} ...`;
+                            }
+
+                            const originalUrl = iframe.dataset.originalUrl;
+                            const method = iframe.dataset.method;
+
+                            let targetUrl;
+                            try {
+                                const resolvedUrl = new URL(link.getAttribute('href'), originalUrl);
+                                targetUrl = resolvedUrl.href;
+                            } catch (e) {
+                                console.error("Error resolving URL:", e);
+                                return;
+                            }
+
+                            console.log("Intercepted click:", link.href, "Resolved to:", targetUrl, "Using method:", method);
+
+                            iframe.src = `${iframeContentUrlBase}?url=${encodeURIComponent(targetUrl)}&method=${encodeURIComponent(method)}`;
+                            iframe.dataset.originalUrl = targetUrl;
+                            iframe.dataset.method = method;
+                        }
+                    };
+
+                    iframeDoc.addEventListener('click', newClickListener);
+                    iframe.previousClickListener = newClickListener;
+
+                     const header = iframe.previousElementSibling;
+                     if (header) {
+                         header.textContent = `Loaded: ${iframe.dataset.originalUrl}`;
+                     }
+
+                } catch (e) {
+                    console.error("Could not access iframe content:", e);
+                     const header = iframe.previousElementSibling;
+                     if (header) {
+                         header.textContent = `Error loading content or accessing iframe: ${e.message}`;
+                     }
+                }
+            };
+
+             if (iframe.contentDocument && iframe.contentDocument.readyState === 'complete') {
+                 iframe.onload();
+            }
+
+             iframe.onerror = function() {
+                 const header = iframe.previousElementSibling;
+                  if (header) {
+                      header.textContent = `Error loading iframe content for ${iframe.dataset.originalUrl}`;
+                  }
+             };
+        }
+
+        iframes.forEach(addIframeClickListener);
+
+
+    </script>
+</body>
+</html>
