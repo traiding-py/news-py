@@ -110,10 +110,14 @@ def fetch_url_raw():
                            method=method_name,
                            html_output=html_output)
 
-@app.route('/fetch', methods=['POST'])
+@app.route('/fetch_url')
 def fetch_get_method(url):
     try:
-        response = requests.get(url, timeout=10) # Added a timeout for better practice
+        custom_headers_get = {
+            "method": "get_html_without_javascript ",
+            "Accept-Language": "es-ES,es;q=0.9,en;q=0.8"
+        }
+        response = requests.get(url, timeout=10, headers=custom_headers_get) # Added a timeout for better practice
         response.raise_for_status() # Raises HTTPError for bad responses (4xx or 5xx)
         return response.text
     except requests.exceptions.RequestException as e:

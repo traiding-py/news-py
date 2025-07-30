@@ -237,6 +237,29 @@
 
         iframes.forEach(addIframeClickListener);
 
+        const customUrlInput = document.getElementById('customUrlInput');
+        const loadCustomUrlBtn = document.getElementById('loadCustomUrlBtn');
+
+        loadCustomUrlBtn.addEventListener('click', function() {
+            if (firstIframe) {
+                const customUrl = customUrlInput.value;
+                if (customUrl) {
+                    const method = "GET"; // You can make this configurable if needed, but GET is common for input URLs
+                    const header = firstIframe.previousElementSibling;
+                    if (header) {
+                        header.textContent = `Loading: ${customUrl} ...`;
+                    }
+                    // Construct the URL for the iframe_content endpoint
+                    firstIframe.src = `${iframeContentUrlBase}?url=${encodeURIComponent(customUrl)}&method=${encodeURIComponent(method)}`;
+                    firstIframe.dataset.originalUrl = customUrl; // Update data attributes for consistency
+                    firstIframe.dataset.method = method;
+                } else {
+                    alert("Please enter a URL in the input field.");
+                }
+            } else {
+                console.warn("No initial iframe found to load custom URL into.");
+            }
+        });
 
     </script>
 </body>

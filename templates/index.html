@@ -105,7 +105,7 @@
 
          <p><small>Edit <code>config.json</code> to modify.</small></p>
          <script>
-             const iframeContentUrlBase = "{{ iframe_content_url_base }}";
+             const iframeContentUrlBase = "{{ url_for('iframe_content') }}";
          </script>
 
         <h2>Load Custom URL:</h2>
@@ -116,7 +116,7 @@
 
         <p><small>Edit <code>config.json</code> to modify.</small></p>
         <script>
-            const iframeContentUrlBase = "{{ url_for('iframe_content') }}"; // Asegúrate de que esto sea correcto
+            const iframeContentUrlBase = "{{ url_for('iframe_content') }}";
         </script>
      </div>
 
@@ -241,23 +241,25 @@
         const loadCustomUrlBtn = document.getElementById('loadCustomUrlBtn');
 
         loadCustomUrlBtn.addEventListener('click', function() {
-            if (firstIframe) {
-                const customUrl = customUrlInput.value;
-                if (customUrl) {
-                    const method = "POST"; // You can make this configurable if needed, but GET is common for input URLs
+            const urlToLoad = customUrlInput.value.trim();
+            if (urlToLoad) {
+                if (firstIframe) {
+                    // CORRECTED: Use the desired method name
+                    const method = "get_html_without_javascript";
                     const header = firstIframe.previousElementSibling;
                     if (header) {
-                        header.textContent = `Loading: ${customUrl} ...`;
+                        header.textContent = `Loading: ${urlToLoad} ...`;
                     }
                     // Construct the URL for the iframe_content endpoint
-                    firstIframe.src = `${iframeContentUrlBase}?url=${encodeURIComponent(customUrl)}&method=${encodeURIComponent(method)}`;
-                    firstIframe.dataset.originalUrl = customUrl; // Update data attributes for consistency
+                    firstIframe.src = `${iframeContentUrlBase}?url=${encodeURIComponent(urlToLoad)}&method=${encodeURIComponent(method)}`;
+                    firstIframe.dataset.originalUrl = urlToLoad; // Update data attributes for consistency
                     firstIframe.dataset.method = method;
                 } else {
-                    alert("Please enter a URL in the input field.");
+                    console.warn("No initial iframe found to load custom URL into.");
+                    alert("Please ensure there is at least one initial iframe configured to load the URL.");
                 }
             } else {
-                console.warn("No initial iframe found to load custom URL into.");
+                alert("Please enter a URL in the input field.");
             }
         });
 
