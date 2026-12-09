@@ -103,10 +103,7 @@
              <p>No other links configured.</p>
         {% endif %}
 
-         <p><small>Edit <code>config.json</code> to modify.</small></p>
-         <script>
-             const iframeContentUrlBase = "{{ url_for('iframe_content') }}";
-         </script>
+        <p><a href="{{ url_for('news') }}">&larr; Volver a las noticias</a></p>
 
         <h2>Load Custom URL:</h2>
         <div>

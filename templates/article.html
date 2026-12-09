@@ -1,0 +1,50 @@
+{# HTML fragment loaded inside news.html (reader mode). Body HTML is sanitized in article_extractor.py. #}
+<div class="reader-actions">
+    <button type="button" class="back-button" data-action="back">&larr; Volver a las noticias</button>
+    <a href="{{ url }}" target="_blank" rel="noopener">Abrir nota original</a>
+</div>
+
+{% if error %}
+    <div class="error">{{ error }}</div>
+{% else %}
+    <article class="reader">
+        <div class="reader-site">{{ article.site }}</div>
+        {% if article.title %}<h1>{{ article.title }}</h1>{% endif %}
+        {% if article.summary %}<p class="reader-summary">{{ article.summary }}</p>{% endif %}
+        {% if article.author or article.date %}
+            <div class="reader-meta">
+                {% if article.author %}<span>Por {{ article.author }}</span>{% endif %}
+                {% if article.date %}<span>{{ article.date }}</span>{% endif %}
+            </div>
+        {% endif %}
+        {% if article.image %}
+            <img class="reader-lead" src="{{ article.image }}" alt="" onerror="this.remove()">
+        {% endif %}
+
+        {% if article.body %}
+            <div class="reader-body">
+                {% for block in article.body %}
+                    {% if block.type == 'img' %}
+                        <figure>
+                            <img src="{{ block.src }}" alt="" loading="lazy" onerror="this.parentElement.remove()">
+                            {% if block.caption %}<figcaption>{{ block.caption }}</figcaption>{% endif %}
+                        </figure>
+                    {% elif block.type == 'h3' %}
+                        <h3>{{ block.html | safe }}</h3>
+                    {% elif block.type == 'blockquote' %}
+                        <blockquote>{{ block.html | safe }}</blockquote>
+                    {% elif block.type == 'li' %}
+                        <ul><li>{{ block.html | safe }}</li></ul>
+                    {% else %}
+                        <p>{{ block.html | safe }}</p>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="error">
+                No se pudo extraer el texto de esta nota (puede ser un video, una galería o contenido exclusivo para suscriptores).
+                <a href="{{ url }}" target="_blank" rel="noopener">Abrir la nota original</a>.
+            </div>
+        {% endif %}
+    </article>
+{% endif %}

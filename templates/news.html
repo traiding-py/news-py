@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Noticias</title>
+    <style>
+        :root {
+            --bg: #f3f4f6;
+            --card: #ffffff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --accent: #1d4ed8;
+            --border: #e5e7eb;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+        header.top {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background: #111827;
+            color: #fff;
+            padding: 12px 20px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, .2);
+        }
+        .top-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+        .top-row h1 { margin: 0; font-size: 1.3rem; }
+        .top-row .meta { color: #9ca3af; font-size: .85rem; }
+        .top-row a { color: #93c5fd; font-size: .85rem; margin-left: auto; }
+        #search {
+            flex: 1 1 260px;
+            max-width: 420px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: none;
+            font-size: .95rem;
+        }
+        nav.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+        nav.tabs button {
+            background: #374151;
+            color: #fff;
+            border: none;
+            border-radius: 999px;
+            padding: 6px 14px;
+            cursor: pointer;
+            font-size: .85rem;
+        }
+        nav.tabs button.active { background: var(--accent); }
+        nav.tabs button .count { opacity: .75; margin-left: 4px; }
+        main { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        section.source { margin-bottom: 36px; }
+        section.source h2 {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            margin: 0 0 14px;
+            padding-bottom: 6px;
+            border-bottom: 3px solid var(--accent);
+            font-size: 1.4rem;
+        }
+        section.source h2 small { color: var(--muted); font-weight: normal; font-size: .85rem; }
+        section.source h2 a { font-size: .8rem; font-weight: normal; color: var(--accent); margin-left: auto; }
+        .error {
+            background: #fef2f2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+            padding: 12px;
+            border-radius: 6px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 16px;
+        }
+        article.card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: box-shadow .15s, transform .15s;
+        }
+        article.card:hover { box-shadow: 0 6px 16px rgba(0, 0, 0, .1); transform: translateY(-2px); }
+        article.card a { color: inherit; text-decoration: none; display: flex; flex-direction: column; height: 100%; }
+        .thumb {
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            object-fit: cover;
+            background: #e5e7eb;
+            display: block;
+        }
+        .thumb.placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #9ca3af;
+            font-weight: bold;
+            letter-spacing: .05em;
+        }
+        .card-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+        .card-body h3 { margin: 0; font-size: 1rem; line-height: 1.35; }
+        .card-body p {
+            margin: 0;
+            color: var(--muted);
+            font-size: .88rem;
+            line-height: 1.4;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .hidden { display: none !important; }
+
+        /* Reader mode */
+        #reader { max-width: 760px; margin: 0 auto; padding: 20px; }
+        .reader-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .reader-actions a { color: var(--accent); font-size: .9rem; }
+        .back-button {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 14px;
+            cursor: pointer;
+            font-size: .9rem;
+        }
+        article.reader {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 28px 32px 36px;
+        }
+        .reader-site { color: var(--accent); text-transform: uppercase; font-size: .78rem; font-weight: bold; letter-spacing: .06em; }
+        article.reader h1 { font-size: 1.9rem; line-height: 1.25; margin: 8px 0 12px; }
+        .reader-summary { font-size: 1.15rem; color: #374151; line-height: 1.5; margin: 0 0 14px; }
+        .reader-meta { display: flex; gap: 16px; color: var(--muted); font-size: .88rem; margin-bottom: 18px; flex-wrap: wrap; }
+        .reader-lead, .reader-body figure img { width: 100%; height: auto; border-radius: 6px; display: block; }
+        .reader-body { font-family: Georgia, "Times New Roman", serif; font-size: 1.1rem; line-height: 1.7; margin-top: 20px; }
+        .reader-body p { margin: 0 0 1.1em; }
+        .reader-body h3 { font-family: inherit; font-size: 1.3rem; margin: 1.6em 0 .6em; }
+        .reader-body a { color: var(--accent); }
+        .reader-body ul { margin: 0 0 .4em; padding-left: 1.4em; }
+        .reader-body blockquote { margin: 1.2em 0; padding: .4em 1em; border-left: 4px solid var(--accent); color: #374151; font-style: italic; }
+        .reader-body figure { margin: 1.4em 0; }
+        .reader-body figcaption { font-family: sans-serif; font-size: .82rem; color: var(--muted); margin-top: 6px; }
+        .loading { text-align: center; color: var(--muted); padding: 60px 20px; font-size: 1.05rem; }
+        @media (max-width: 600px) {
+            article.reader { padding: 18px; }
+            article.reader h1 { font-size: 1.45rem; }
+        }
+        #no-results { text-align: center; color: var(--muted); padding: 40px; }
+    </style>
+</head>
+<body>
+    <header class="top">
+        <div class="top-row">
+            <h1>Noticias</h1>
+            <span class="meta">{{ total_news }} noticias de {{ sources | length }} diarios</span>
+            <input type="search" id="search" placeholder="Buscar en todas las noticias...">
+            <a href="{{ url_for('index') }}">Ver portadas originales</a>
+        </div>
+        <nav class="tabs">
+            <button class="active" data-source="all">Todos <span class="count">{{ total_news }}</span></button>
+            {% for source in sources %}
+                <button data-source="source-{{ loop.index0 }}">
+                    {{ source.name }} <span class="count">{{ source.news | length }}</span>
+                </button>
+            {% endfor %}
+        </nav>
+    </header>
+
+    <div id="reader" class="hidden"></div>
+
+    <main id="news-list">
+        {% for source in sources %}
+            <section class="source" id="source-{{ loop.index0 }}">
+                <h2>
+                    {{ source.name }}
+                    <small>{{ source.news | length }} noticias</small>
+                    <a href="{{ source.url }}" target="_blank" rel="noopener">Ir al sitio</a>
+                </h2>
+                {% if source.error %}
+                    <div class="error">{{ source.error }}</div>
+                {% else %}
+                    <div class="grid">
+                        {% for item in source.news %}
+                            <article class="card" data-text="{{ (item.title ~ ' ' ~ (item.summary or '')) | lower }}">
+                                <a href="{{ item.url }}" class="article-link">
+                                    {% if item.image %}
+                                        <img class="thumb" src="{{ item.image }}" alt="" loading="lazy"
+                                             onerror="this.replaceWith(Object.assign(document.createElement('div'), {className: 'thumb placeholder', textContent: '{{ source.name | upper }}'}))">
+                                    {% else %}
+                                        <div class="thumb placeholder">{{ source.name | upper }}</div>
+                                    {% endif %}
+                                    <div class="card-body">
+                                        <h3>{{ item.title }}</h3>
+                                        {% if item.summary %}<p>{{ item.summary }}</p>{% endif %}
+                                    </div>
+                                </a>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </section>
+        {% endfor %}
+        <div id="no-results" class="hidden">No hay noticias que coincidan con la búsqueda.</div>
+    </main>
+
+    <script>
+        const tabButtons = document.querySelectorAll('nav.tabs button');
+        const sections = document.querySelectorAll('section.source');
+        const cards = document.querySelectorAll('article.card');
+        const searchInput = document.getElementById('search');
+        const noResults = document.getElementById('no-results');
+        let selectedSource = 'all';
+
+        function applyFilters() {
+            const query = searchInput.value.trim().toLowerCase();
+            let visibleCards = 0;
+
+            sections.forEach(section => {
+                const sourceMatches = selectedSource === 'all' || section.id === selectedSource;
+                let sectionVisibleCards = 0;
+                section.querySelectorAll('article.card').forEach(card => {
+                    const visible = sourceMatches && (!query || card.dataset.text.includes(query));
+                    card.classList.toggle('hidden', !visible);
+                    if (visible) sectionVisibleCards++;
+                });
+                const hasError = section.querySelector('.error') !== null;
+                const showSection = sourceMatches && (sectionVisibleCards > 0 || (!query && hasError));
+                section.classList.toggle('hidden', !showSection);
+                visibleCards += sectionVisibleCards;
+            });
+
+            noResults.classList.toggle('hidden', visibleCards > 0 || cards.length === 0);
+        }
+
+        tabButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                tabButtons.forEach(other => other.classList.remove('active'));
+                button.classList.add('active');
+                selectedSource = button.dataset.source;
+                applyFilters();
+                window.scrollTo({ top: 0 });
+            });
+        });
+
+        searchInput.addEventListener('input', applyFilters);
+
+        // ---------------------------------------------------------------- reader mode (same tab)
+        const newsList = document.getElementById('news-list');
+        const reader = document.getElementById('reader');
+        const articleEndpoint = "{{ url_for('article') }}";
+        let listScrollPosition = 0;
+        let currentRequest = null;
+        const allowedHosts = {{ allowed_hosts | tojson }};
+
+        function isNewspaperLink(url) {
+            const host = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+            return allowedHosts.some(allowed => host === allowed || host.endsWith('.' + allowed));
+        }
+
+        function showList() {
+            if (currentRequest) currentRequest.abort();
+            reader.classList.add('hidden');
+            reader.innerHTML = '';
+            newsList.classList.remove('hidden');
+            document.title = 'Noticias';
+            window.scrollTo({ top: listScrollPosition });
+        }
+
+        async function showArticle(articleUrl) {
+            if (!newsList.classList.contains('hidden')) {
+                listScrollPosition = window.scrollY;
+            }
+            newsList.classList.add('hidden');
+            reader.classList.remove('hidden');
+            reader.innerHTML = '<div class="loading">Cargando nota...</div>';
+            window.scrollTo({ top: 0 });
+
+            if (currentRequest) currentRequest.abort();
+            currentRequest = new AbortController();
+            try {
+                const response = await fetch(`${articleEndpoint}?url=${encodeURIComponent(articleUrl)}`,
+                                             { signal: currentRequest.signal });
+                reader.innerHTML = await response.text();
+                const title = reader.querySelector('article.reader h1');
+                document.title = title ? title.textContent : 'Noticias';
+            } catch (error) {
+                if (error.name === 'AbortError') return;
+                reader.innerHTML = `<div class="reader-actions"><button type="button" class="back-button" data-action="back">&larr; Volver a las noticias</button></div>
+                                    <div class="error">No se pudo cargar la nota: ${error.message}</div>`;
+            }
+        }
+
+        function openArticle(articleUrl) {
+            history.pushState({ articleUrl }, '', `?nota=${encodeURIComponent(articleUrl)}`);
+            showArticle(articleUrl);
+        }
+
+        function goBackToList() {
+            if (history.state && history.state.articleUrl) {
+                history.back();
+            } else {
+                history.replaceState(null, '', window.location.pathname);
+                showList();
+            }
+        }
+
+        // Cards open the article inside this page.
+        document.querySelectorAll('a.article-link').forEach(link => {
+            link.addEventListener('click', event => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return; // allow "open in new tab"
+                event.preventDefault();
+                openArticle(link.href);
+            });
+        });
+
+        // Inside the reader: back button and links to other articles stay in this page.
+        reader.addEventListener('click', event => {
+            if (event.target.closest('[data-action="back"]')) {
+                event.preventDefault();
+                goBackToList();
+                return;
+            }
+            const link = event.target.closest('.reader-body a[href^="http"]');
+            if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
+            event.preventDefault();
+            if (isNewspaperLink(link.href)) {
+                openArticle(link.href);
+            } else {
+                window.open(link.href, '_blank', 'noopener');
+            }
+        });
+
+        // Tabs and search always show the list.
+        tabButtons.forEach(button => button.addEventListener('click', () => {
+            if (!newsList.classList.contains('hidden')) return;
+            listScrollPosition = 0;
+            goBackToList();
+        }));
+        searchInput.addEventListener('focus', () => {
+            if (newsList.classList.contains('hidden')) goBackToList();
+        });
+
+        // Browser back/forward buttons.
+        window.addEventListener('popstate', event => {
+            if (event.state && event.state.articleUrl) {
+                showArticle(event.state.articleUrl);
+            } else {
+                showList();
+            }
+        });
+
+        // Direct link to an article (?nota=...), e.g. after reloading the page.
+        const initialArticle = new URLSearchParams(window.location.search).get('nota');
+        if (initialArticle) {
+            history.replaceState({ articleUrl: initialArticle }, '', window.location.href);
+            showArticle(initialArticle);
+        }
+    </script>
+</body>
+</html>

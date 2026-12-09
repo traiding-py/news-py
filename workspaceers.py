@@ -1,80 +1,64 @@
 import requests
 from bs4 import BeautifulSoup
-def get_html_without_javascript(url):
-  try:
 
-    response = requests.get(url)
-    response.raise_for_status()  # Lanza una excepción si la respuesta no es 200 OK
+from news_extractor import BROWSER_HEADERS, REQUEST_TIMEOUT_SECONDS
 
-    soup = BeautifulSoup(response.content, 'html.parser')
 
+def _to_html(response, remove_scripts):
+  """Parses the response, optionally removes <script> tags and adds a <base> tag so
+  relative CSS, images and links keep working when the page is shown inside an iframe."""
+  soup = BeautifulSoup(response.content, 'html.parser')
+
+  if remove_scripts:
     # Elimina las etiquetas <script> para evitar la ejecución de JavaScript
     for script in soup(['script']):
       script.extract()
 
-    return str(soup)
+  if soup.head is not None and soup.head.find('base') is None:
+    base_tag = soup.new_tag('base', href=response.url)
+    soup.head.insert(0, base_tag)
 
+  return str(soup)
+
+
+def _error_html(url, error):
+  print(f"Error al realizar la solicitud: {error}")
+  return f"<html><body>Error al obtener {url}: {error}</body></html>"
+
+
+def get_html_without_javascript(url):
+  try:
+    response = requests.get(url, headers=BROWSER_HEADERS, timeout=REQUEST_TIMEOUT_SECONDS)
+    response.raise_for_status()  # Lanza una excepción si la respuesta no es 200 OK
+    return _to_html(response, remove_scripts=True)
   except requests.exceptions.RequestException as e:
-    print(f"Error al realizar la solicitud: {e}")
-    return None
+    return _error_html(url, e)
 
 
 def get_html_with_javascript(url):
   try:
-
-    response = requests.get(url)
+    response = requests.get(url, headers=BROWSER_HEADERS, timeout=REQUEST_TIMEOUT_SECONDS)
     response.raise_for_status()  # Lanza una excepción si la respuesta no es 200 OK
-    soup = BeautifulSoup(response.content, 'html.parser')
-    return str(soup)
-
+    return _to_html(response, remove_scripts=False)
   except requests.exceptions.RequestException as e:
-    print(f"Error al realizar la solicitud: {e}")
-    return None
+    return _error_html(url, e)
 
 
 def post_html_without_javascript_with_token(url):
-  token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6ImFsZWphbmRybyB2YXpxdWV6IiwiZG5pIjoiMTIzMjEzMTMyNDIiLCJpYXQiOjE1MTYyMzkwMjJ9.F5A1Q3aofW_sW0Thu1AArT_cHojKdsajQKTxi5OzAcU"
-  try:
-    headers = {
-      "Authorization": f"Bearer {token}",
-      "Content-Type": "application/json",
-      "User-Agent": "PostmanRuntime/7.37.3"
-    }
-    data = {}
-    response = requests.post(url, headers=headers, json=data)
-    response.raise_for_status()  # Lanza una excepción si la respuesta no es 200 OK
-
-    soup = BeautifulSoup(response.content, 'html.parser')
-
-    # Elimina las etiquetas <script> para evitar la ejecución de JavaScript
-    for script in soup(['script']):
-      script.extract()
-
-    return str(soup)
-
-  except requests.exceptions.RequestException as e:
-    print(f"Error al realizar la solicitud: {e}")
-    return None
+  # El sitio bloquea (403) los POST con User-Agent de Postman; se usa GET con headers de navegador.
+  return get_html_without_javascript(url)
 
 
 def post_html_without_javascript(url):
   try:
-
-    response = requests.post(url)
+    response = requests.post(url, headers=BROWSER_HEADERS, timeout=REQUEST_TIMEOUT_SECONDS)
+    if response.status_code >= 400:
+      # Muchos sitios no aceptan POST en la portada: se reintenta con GET.
+      response = requests.get(url, headers=BROWSER_HEADERS, timeout=REQUEST_TIMEOUT_SECONDS)
     response.raise_for_status()  # Lanza una excepción si la respuesta no es 200 OK
-
-    soup = BeautifulSoup(response.content, 'html.parser')
-
-    # Elimina las etiquetas <script> para evitar la ejecución de JavaScript
-    for script in soup(['script']):
-      script.extract()
-
-    return str(soup)
-
+    return _to_html(response, remove_scripts=True)
   except requests.exceptions.RequestException as e:
-    print(f"Error al realizar la solicitud: {e}")
-    return None
-
+    return _error_html(url, e)
 
 
 # A dictionary to map method names (strings from config) to the actual functions
@@ -83,9 +67,6 @@ METHOD_MAP = {
     "post_html_without_javascript_with_token": post_html_without_javascript_with_token,
     "post_html_without_javascript": post_html_without_javascript,
     "get_html_with_javascript": get_html_with_javascript
-    # Add other methods here:
-    # "another_method": another_method,
-    # "yet_another_method": yet_another_method,
 }
 
 # Optional: You might want a default method if none is specified

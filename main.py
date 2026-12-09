@@ -2,7 +2,10 @@ import requests
 from flask import Flask, render_template, request, redirect, url_for, Response
 import json
 import os
+from urllib.parse import urlparse
 from workspaceers import METHOD_MAP, DEFAULT_METHOD
+from news_extractor import get_all_news
+from article_extractor import get_article
 
 app = Flask(__name__)
 
@@ -37,7 +40,47 @@ def load_config():
 # Load configuration when the application starts
 load_config()
 
+def _host(url):
+    return urlparse(url).netloc.lower().replace("www.", "")
+
+
+def configured_hosts():
+    return {_host(link["url"]) for link in config_data.get("links", []) if link.get("url")}
+
+
+def is_configured_site(url):
+    """Only articles of the configured newspapers can be loaded in reader mode."""
+    host = _host(url)
+    return any(host == allowed or host.endswith("." + allowed) for allowed in configured_hosts())
+
+
 @app.route('/')
+def news():
+    """Displays the news of every configured newspaper in a clean, uniform layout."""
+    all_links = config_data.get("links", [])
+    if not all_links:
+        return "Configuration file not found or empty. Please create/check config.json and ensure it has a 'links' list.", 500
+
+    sources = get_all_news(all_links)
+    total_news = sum(len(source["news"]) for source in sources)
+    return render_template('news.html', sources=sources, total_news=total_news,
+                           allowed_hosts=sorted(configured_hosts()))
+
+
+@app.route('/nota')
+def article():
+    """Returns a news article in reader mode as an HTML fragment, shown inside the news page."""
+    url = request.args.get('url')
+    if not url or not url.startswith('http'):
+        return "<p class=\"error\">Falta la URL de la nota.</p>", 400
+    if not is_configured_site(url):
+        return "<p class=\"error\">La nota no pertenece a ninguno de los diarios configurados.</p>", 400
+
+    article_data, error = get_article(url)
+    return render_template('article.html', article=article_data, error=error, url=url)
+
+
+@app.route('/navegador')
 def index():
     """Displays the navigation page with initial iframes and other links."""
     initial_count = config_data.get("initial_display_count", 0)
@@ -109,21 +152,6 @@ def fetch_url_raw():
                            url=url,
                            method=method_name,
                            html_output=html_output)
-
-@app.route('/fetch_url')
-def fetch_get_method(url):
-    try:
-        custom_headers_get = {
-            "method": "get_html_without_javascript ",
-            "Accept-Language": "es-ES,es;q=0.9,en;q=0.8"
-        }
-        response = requests.get(url, timeout=10, headers=custom_headers_get) # Added a timeout for better practice
-        response.raise_for_status() # Raises HTTPError for bad responses (4xx or 5xx)
-        return response.text
-    except requests.exceptions.RequestException as e:
-        return f"<html><body>Error fetching URL: {e}<br>Could not retrieve content from {url}.</body></html>"
-
-
 
 if __name__ == '__main__':
     os.makedirs('templates', exist_ok=True)
