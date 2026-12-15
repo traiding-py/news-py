@@ -38,11 +38,14 @@ def _same_site(base_url, link_url):
     return link_host == base_host or link_host.endswith("." + base_host)
 
 
-def _is_article_link(base_url, link_url):
-    """Article links live on the same site and have a meaningful path (not the home or a section)."""
+def _is_article_link(base_url, link_url, excluded_sections=()):
+    """Article links live on the same site, have a meaningful path (not the home or a section)
+    and do not belong to an excluded section (e.g. other countries' editions)."""
     if not link_url.startswith("http") or not _same_site(base_url, link_url):
         return False
     path = urlparse(link_url).path.strip("/")
+    if path.split("/")[0].lower() in excluded_sections:
+        return False
     return len(path) > 15 and "-" in path
 
 
@@ -69,14 +72,17 @@ def _links_of_container(container):
         yield anchor
 
 
-def _find_link(base_url, heading, container):
+def _find_link(base_url, heading, container, excluded_sections):
     anchor = heading.find("a", href=True) or heading.find_parent("a", href=True)
     if anchor is not None:
         link_url = urljoin(base_url, anchor["href"])
-        if _is_article_link(base_url, link_url):
+        if _is_article_link(base_url, link_url, excluded_sections):
             return link_url
+        # The title points to an excluded section: skip the whole news item.
+        if _is_article_link(base_url, link_url):
+            return None
     candidates = [urljoin(base_url, a["href"]) for a in _links_of_container(container)]
-    candidates = [url for url in candidates if _is_article_link(base_url, url)]
+    candidates = [url for url in candidates if _is_article_link(base_url, url, excluded_sections)]
     if not candidates:
         return None
     # The main link is usually repeated (image + title); otherwise take the last one.
@@ -123,8 +129,10 @@ def _clean_text(text):
     return re.sub(r"\s+([.,:;])", r"\1", text)
 
 
-def extract_news(base_url, html):
-    """Parses a home page and returns a de-duplicated list of news dicts."""
+def extract_news(base_url, html, excluded_sections=()):
+    """Parses a home page and returns a de-duplicated list of news dicts.
+    Links whose first path segment is in excluded_sections are ignored."""
+    excluded_sections = {section.strip("/").lower() for section in excluded_sections}
     soup = BeautifulSoup(html, "html.parser")
     for unwanted in soup(["script", "style", "noscript", "header", "footer", "nav"]):
         unwanted.decompose()
@@ -136,7 +144,7 @@ def extract_news(base_url, html):
         if len(title) < MIN_TITLE_LENGTH:
             continue
         container = _find_container(heading)
-        link_url = _find_link(base_url, heading, container)
+        link_url = _find_link(base_url, heading, container, excluded_sections)
         if not link_url or link_url in seen_links:
             continue
         seen_links.add(link_url)
@@ -159,7 +167,7 @@ def get_news(source):
     result = {"name": source["name"], "url": url, "news": [], "error": None}
     try:
         response = fetch_page(url)
-        result["news"] = extract_news(response.url, response.content)
+        result["news"] = extract_news(response.url, response.content, source.get("exclude_paths", ()))
         if not result["news"]:
             result["error"] = "No se encontraron noticias en la portada."
     except requests.exceptions.RequestException as error:

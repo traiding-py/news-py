@@ -1,10 +1,14 @@
+import re
+import time
+
 import requests
 from flask import Flask, render_template, request, redirect, url_for, Response
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
 from workspaceers import METHOD_MAP, DEFAULT_METHOD
-from news_extractor import get_all_news
+from news_extractor import get_all_news, BROWSER_HEADERS, REQUEST_TIMEOUT_SECONDS
 from article_extractor import get_article
 
 app = Flask(__name__)
@@ -80,25 +84,45 @@ def article():
     return render_template('article.html', article=article_data, error=error, url=url)
 
 
+FRAMING_CACHE_TTL_SECONDS = 3600
+_framing_cache = {}
+
+
+def allows_framing(url):
+    """True if the site can be shown inside an iframe of another site (no X-Frame-Options
+    and no restrictive CSP frame-ancestors). Cached for FRAMING_CACHE_TTL_SECONDS."""
+    cached = _framing_cache.get(url)
+    if cached and time.time() - cached["checked_at"] < FRAMING_CACHE_TTL_SECONDS:
+        return cached["allowed"]
+
+    try:
+        response = requests.get(url, headers=BROWSER_HEADERS, timeout=REQUEST_TIMEOUT_SECONDS, stream=True)
+        response.close()
+    except requests.exceptions.RequestException:
+        return True  # Unknown: let the browser try.
+
+    frame_options = response.headers.get("X-Frame-Options", "").lower()
+    csp = response.headers.get("Content-Security-Policy", "")
+    frame_ancestors = re.search(r"frame-ancestors([^;]*)", csp, re.IGNORECASE)
+    allowed = not frame_options and (frame_ancestors is None or "*" in frame_ancestors.group(1).split())
+    _framing_cache[url] = {"checked_at": time.time(), "allowed": allowed}
+    return allowed
+
+
 @app.route('/navegador')
 def index():
-    """Displays the navigation page with initial iframes and other links."""
-    initial_count = config_data.get("initial_display_count", 0)
+    """Shows the real front page of every configured newspaper, exactly as the site renders it."""
     all_links = config_data.get("links", [])
-
-    initial_links = all_links[:initial_count]
-    other_links = all_links[initial_count:]
-
     if not all_links:
          return "Configuration file not found or empty. Please create/check config.json and ensure it has a 'links' list.", 500
 
-    # Pass the Flask route name for iframe content to JS for easy URL generation
-    iframe_content_url_base = url_for('iframe_content')
-
-    return render_template('index.html',
-                           initial_links=initial_links,
-                           other_links=other_links,
-                           iframe_content_url_base=iframe_content_url_base)
+    with ThreadPoolExecutor(max_workers=len(all_links)) as executor:
+        framing = list(executor.map(allows_framing, [link["url"] for link in all_links]))
+    front_pages = [
+        {"name": link["name"], "url": link["url"], "embeddable": embeddable}
+        for link, embeddable in zip(all_links, framing)
+    ]
+    return render_template('index.html', front_pages=front_pages)
 
 
 @app.route('/iframe_content')

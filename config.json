@@ -24,7 +24,15 @@
     {
       "name": "Cronista",
       "url": "https://www.cronista.com/",
-      "method": "post_html_without_javascript_with_token"
+      "method": "post_html_without_javascript_with_token",
+      "exclude_paths": [
+        "espana",
+        "mexico",
+        "usa",
+        "colombia",
+        "uruguay",
+        "en"
+      ]
     }
   ]
 }
