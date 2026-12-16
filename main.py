@@ -58,14 +58,69 @@ def is_configured_site(url):
     return any(host == allowed or host.endswith("." + allowed) for allowed in configured_hosts())
 
 
+EDITIONS_COOKIE = 'editions'
+EDITIONS_COOKIE_MAX_AGE_SECONDS = 365 * 24 * 3600
+
+
+def selected_editions():
+    """Edition chosen by the user for each newspaper: {newspaper name: edition code}, read from a cookie."""
+    try:
+        editions = json.loads(request.cookies.get(EDITIONS_COOKIE, '{}'))
+    except ValueError:
+        return {}
+    return editions if isinstance(editions, dict) else {}
+
+
+def apply_edition(link, editions):
+    """Returns the link pointing to the chosen edition (the first one is the default).
+    Newspapers without 'editions' in config.json are returned unchanged."""
+    available = link.get("editions")
+    if not available:
+        return dict(link)
+    chosen_code = editions.get(link["name"])
+    edition = next((item for item in available if item["code"] == chosen_code), available[0])
+    resolved = dict(link, url=edition["url"], edition=edition)
+    resolved["exclude_paths"] = edition.get("exclude_paths", [])
+    return resolved
+
+
+def resolved_links():
+    editions = selected_editions()
+    return [apply_edition(link, editions) for link in config_data.get("links", [])]
+
+
+@app.route('/edicion')
+def change_edition():
+    """Changes the edition (country) of a newspaper and remembers it in a cookie."""
+    newspaper = request.args.get('diario', '')
+    code = request.args.get('edicion', '')
+    link = next((item for item in config_data.get("links", []) if item["name"] == newspaper), None)
+    valid_codes = {edition["code"] for edition in (link or {}).get("editions", [])}
+
+    next_page = request.args.get('volver', '')
+    if not next_page.startswith('/') or next_page.startswith('//'):
+        next_page = url_for('news')
+    response = redirect(next_page)
+    if code in valid_codes:
+        editions = selected_editions()
+        editions[newspaper] = code
+        response.set_cookie(EDITIONS_COOKIE, json.dumps(editions), max_age=EDITIONS_COOKIE_MAX_AGE_SECONDS,
+                            samesite='Lax')
+    return response
+
+
 @app.route('/')
 def news():
     """Displays the news of every configured newspaper in a clean, uniform layout."""
-    all_links = config_data.get("links", [])
+    all_links = resolved_links()
     if not all_links:
         return "Configuration file not found or empty. Please create/check config.json and ensure it has a 'links' list.", 500
 
-    sources = get_all_news(all_links)
+    # Copies: get_news returns cached dicts shared between requests.
+    sources = [
+        dict(source, editions=link.get("editions", []), edition=link.get("edition"))
+        for source, link in zip(get_all_news(all_links), all_links)
+    ]
     total_news = sum(len(source["news"]) for source in sources)
     return render_template('news.html', sources=sources, total_news=total_news,
                            allowed_hosts=sorted(configured_hosts()))
@@ -112,7 +167,7 @@ def allows_framing(url):
 @app.route('/navegador')
 def index():
     """Shows the real front page of every configured newspaper, exactly as the site renders it."""
-    all_links = config_data.get("links", [])
+    all_links = resolved_links()
     if not all_links:
          return "Configuration file not found or empty. Please create/check config.json and ensure it has a 'links' list.", 500
 

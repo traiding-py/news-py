@@ -23,15 +23,21 @@
     },
     {
       "name": "Cronista",
-      "url": "https://www.cronista.com/",
+      "url": "https://www.cronista.com/?noredirect",
       "method": "post_html_without_javascript_with_token",
-      "exclude_paths": [
-        "espana",
-        "mexico",
-        "usa",
-        "colombia",
-        "uruguay",
-        "en"
+      "editions": [
+        {
+          "code": "ar",
+          "name": "Argentina",
+          "url": "https://www.cronista.com/?noredirect",
+          "exclude_paths": ["espana", "mexico", "usa", "colombia", "uruguay", "en"]
+        },
+        {"code": "es", "name": "España", "url": "https://www.cronista.com/espana/"},
+        {"code": "mx", "name": "México", "url": "https://www.cronista.com/mexico/"},
+        {"code": "us", "name": "USA", "url": "https://www.cronista.com/usa/"},
+        {"code": "co", "name": "Colombia", "url": "https://www.cronista.com/colombia/"},
+        {"code": "uy", "name": "Uruguay", "url": "https://www.cronista.com/uruguay/"},
+        {"code": "en", "name": "English", "url": "https://www.cronista.com/en/"}
       ]
     }
   ]

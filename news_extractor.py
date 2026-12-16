@@ -169,7 +169,7 @@ def get_news(source):
         response = fetch_page(url)
         result["news"] = extract_news(response.url, response.content, source.get("exclude_paths", ()))
         if not result["news"]:
-            result["error"] = "No se encontraron noticias en la portada."
+            result["error"] = f"No se encontraron noticias en la portada ({response.url})."
     except requests.exceptions.RequestException as error:
         result["error"] = f"No se pudo obtener la portada: {error}"
 

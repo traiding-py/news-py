@@ -67,6 +67,15 @@
         }
         section.source h2 small { color: var(--muted); font-weight: normal; font-size: .85rem; }
         section.source h2 a { font-size: .8rem; font-weight: normal; color: var(--accent); margin-left: auto; }
+        .edition-form { font-size: .85rem; font-weight: normal; color: var(--muted); }
+        .edition-form select {
+            margin-left: 4px;
+            padding: 3px 6px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--card);
+            font-size: .85rem;
+        }
         .error {
             background: #fef2f2;
             color: #991b1b;
@@ -176,7 +185,7 @@
             <button class="active" data-source="all">Todos <span class="count">{{ total_news }}</span></button>
             {% for source in sources %}
                 <button data-source="source-{{ loop.index0 }}">
-                    {{ source.name }} <span class="count">{{ source.news | length }}</span>
+                    {{ source.name }}{% if source.edition %} ({{ source.edition.name }}){% endif %} <span class="count">{{ source.news | length }}</span>
                 </button>
             {% endfor %}
         </nav>
@@ -190,6 +199,19 @@
                 <h2>
                     {{ source.name }}
                     <small>{{ source.news | length }} noticias</small>
+                    {% if source.editions %}
+                        <form class="edition-form" action="{{ url_for('change_edition') }}" method="get">
+                            <input type="hidden" name="diario" value="{{ source.name }}">
+                            <label>Edición:
+                                <select name="edicion" onchange="this.form.submit()">
+                                    {% for edition in source.editions %}
+                                        <option value="{{ edition.code }}" {{ 'selected' if source.edition and edition.code == source.edition.code }}>{{ edition.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </label>
+                            <noscript><button type="submit">Cambiar</button></noscript>
+                        </form>
+                    {% endif %}
                     <a href="{{ source.url }}" target="_blank" rel="noopener">Ir al sitio</a>
                 </h2>
                 {% if source.error %}
